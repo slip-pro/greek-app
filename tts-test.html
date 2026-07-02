@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тест греческого TTS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f6f4ef; color: #222;
+    padding: 16px; max-width: 480px; margin: 0 auto;
+  }
+  h1 { font-size: 20px; margin: 8px 0 4px; }
+  .sub { font-size: 14px; color: #777; margin-bottom: 16px; }
+  .voice-box {
+    background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .voice-box label { font-size: 13px; color: #777; display: block; margin-bottom: 6px; }
+  select, input[type=range] { width: 100%; }
+  select { font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid #ddd; background: #fff; }
+  .rate-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .rate-row span { font-size: 14px; color: #555; white-space: nowrap; }
+  .status { font-size: 13px; margin: 10px 2px; color: #b00; }
+  .status.ok { color: #2a7a2a; }
+  .item {
+    background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08); cursor: pointer;
+  }
+  .item:active { background: #eef6ff; }
+  .gr { font-size: 24px; font-weight: 600; }
+  .item.small .gr { font-size: 19px; font-weight: 500; }
+  .ru { font-size: 13px; color: #888; margin-top: 2px; }
+  .play {
+    flex: none; width: 44px; height: 44px; border-radius: 50%;
+    background: #2563eb; color: #fff; border: none; font-size: 18px;
+  }
+  h2 { font-size: 15px; color: #555; margin: 20px 2px 10px; text-transform: uppercase; letter-spacing: .5px; }
+</style>
+</head>
+<body>
+<h1>Тест греческого TTS</h1>
+<div class="sub">Тапни по строке — услышишь голос своего устройства</div>
+
+<div class="voice-box">
+  <label for="voiceSel">Греческий голос</label>
+  <select id="voiceSel"></select>
+  <div class="rate-row">
+    <span>Скорость</span>
+    <input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="0.9">
+    <span id="rateVal">0.9</span>
+  </div>
+</div>
+<div class="status" id="status">Ищу голоса…</div>
+
+<h2>Звуки-ловушки (δ, θ, γ)</h2>
+<div id="sounds"></div>
+<h2>Слова</h2>
+<div id="words"></div>
+<h2>Фразы</h2>
+<div id="phrases"></div>
+<h2>Длинный текст (тест обрезки Chrome)</h2>
+<div id="long"></div>
+
+<script>
+const SOUNDS = [
+  ["δρόμος", "дорога — δ как англ. the"],
+  ["θάλασσα", "море — θ как англ. think"],
+  ["γάλα", "молоко — γ мягкое горловое"],
+  ["ευχαριστώ", "спасибо"],
+];
+const WORDS = [
+  ["καλημέρα", "доброе утро"],
+  ["νερό", "вода"],
+  ["ψωμί", "хлеб"],
+  ["σπίτι", "дом"],
+  ["δουλειά", "работа"],
+  ["οικογένεια", "семья"],
+  ["Κύπρος", "Кипр"],
+];
+const PHRASES = [
+  ["Πώς σε λένε;", "Как тебя зовут?"],
+  ["Με λένε Σεργκέι.", "Меня зовут Сергей."],
+  ["Θα ήθελα έναν καφέ, παρακαλώ.", "Я бы хотел кофе, пожалуйста."],
+  ["Μένω στη Λεμεσό δύο χρόνια.", "Я живу в Лимасоле два года."],
+];
+const LONG = [
+  ["Καλημέρα σας. Με λένε Σεργκέι και μένω στην Κύπρο. Κάθε μέρα μαθαίνω ελληνικά γιατί θέλω να περάσω την εξέταση. Το πρωί πίνω καφέ, μετά δουλεύω στο σπίτι, και το βράδυ διαβάζω λίγο. Τα ελληνικά δεν είναι εύκολα, αλλά μου αρέσουν πολύ.", "~20 сек речи: если оборвётся на середине — баг Chrome актуален"],
+];
+
+const synth = window.speechSynthesis;
+const sel = document.getElementById("voiceSel");
+const status = document.getElementById("status");
+const rateInput = document.getElementById("rate");
+const rateVal = document.getElementById("rateVal");
+let voices = [];
+
+function loadVoices() {
+  const all = synth.getVoices();
+  if (!all.length) return;
+  voices = all.filter(v => v.lang.toLowerCase().startsWith("el"));
+  sel.innerHTML = "";
+  if (!voices.length) {
+    status.textContent = "Греческих голосов на этом устройстве НЕТ.";
+    sel.innerHTML = "<option>— нет —</option>";
+    return;
+  }
+  voices.forEach((v, i) => {
+    const o = document.createElement("option");
+    o.value = i;
+    o.textContent = v.name + (v.localService ? " (офлайн)" : " (сеть)");
+    sel.appendChild(o);
+  });
+  status.textContent = "Найдено греческих голосов: " + voices.length;
+  status.className = "status ok";
+}
+loadVoices();
+if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = loadVoices;
+
+rateInput.oninput = () => rateVal.textContent = rateInput.value;
+
+function speak(text) {
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "el-GR";
+  u.rate = parseFloat(rateInput.value);
+  if (voices.length) u.voice = voices[sel.value] || voices[0];
+  synth.speak(u);
+}
+
+function render(id, items, small) {
+  const box = document.getElementById(id);
+  items.forEach(([gr, ru]) => {
+    const d = document.createElement("div");
+    d.className = "item" + (small ? " small" : "");
+    d.innerHTML = `<div><div class="gr">${gr}</div><div class="ru">${ru}</div></div><button class="play">▶</button>`;
+    d.onclick = () => speak(gr);
+    box.appendChild(d);
+  });
+}
+render("sounds", SOUNDS);
+render("words", WORDS);
+render("phrases", PHRASES, true);
+render("long", LONG, true);
+</script>
+</body>
+</html>
