@@ -25,6 +25,9 @@ p{margin:8px 0}.muted{color:var(--muted);font-size:15px}
 label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
 input{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 details{margin-top:10px}summary{cursor:pointer;color:var(--muted);font-size:15px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;color:var(--ink)}
+.pick.on{border-color:var(--blue);background:var(--soft)}
+.pick span{font-size:13px;color:var(--muted);white-space:nowrap}
 #startMsg{color:var(--bad);font-size:15px;min-height:22px;margin-top:8px}
 
 .bar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
@@ -83,8 +86,10 @@ table.res td.g{font-weight:700;color:var(--blue)}
   </header>
 
   <section id="start" class="card">
-    <h2>Урок 1. Первые буквы и первые слова</h2>
-    <p class="muted">Около 25 минут. Говоришь голосом: держишь кнопку «Говорю» или пробел, отпускаешь, когда закончил. В конце закажешь кофе по-гречески.</p>
+    <h2>Выбери урок</h2>
+    <div id="lessons"></div>
+    <p class="muted" id="blurb"></p>
+    <p class="muted">Говоришь голосом: держишь кнопку «Говорю» или пробел, отпускаешь, когда закончил.</p>
     <label for="inKey">Ключ Gemini API</label>
     <input id="inKey" type="password" autocomplete="off" placeholder="Вставь ключ из Google AI Studio">
     <p class="muted">Ключ хранится только в этом браузере и уходит только в Google.</p>
@@ -93,6 +98,7 @@ table.res td.g{font-weight:700;color:var(--blue)}
       <label for="inModel">Модель</label><input id="inModel">
       <label for="inVoiceT">Голос репетитора</label><input id="inVoiceT">
       <label for="inVoiceC">Голос персонажа в сцене</label><input id="inVoiceC">
+      <p><button class="btn ghost small" id="btnReset" type="button">Стереть прогресс по урокам</button></p>
     </details>
     <div id="startMsg"></div>
     <div class="row">

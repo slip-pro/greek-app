@@ -1,11 +1,15 @@
 // Движок урока: ведёт по этапам, открывает голосовую сессию на каждый этап,
 // выполняет вызовы инструментов репетитора и рисует экран.
 import { GeminiLive, Player, Mic } from './live.js';
-import lesson from './lesson-01.js';
+import l01 from './lesson-01.js';
+import l02 from './lesson-02.js';
+
+const LESSONS = [l01, l02];
+let lesson = l01;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const LS = { key: 'grk_gemini_key', cfg: 'grk_tutor_cfg', log: 'grk_tutor_lessons' };
+const LS = { key: 'grk_gemini_key', cfg: 'grk_tutor_cfg', log: 'grk_tutor_lessons', state: 'grk_tutor_state' };
 const DEFAULTS = { model: 'gemini-3.8-live', voiceTutor: 'Kore', voiceChar: 'Puck' };
 
 const TOOLS = {
@@ -36,7 +40,35 @@ const S = {
   doneAt: 0, turnAfterDone: false, timer: null, shown: null, startedAt: 0, advancing: false,
 };
 const stage = () => lesson.stages[S.si];
-const itemById = (id) => { for (const st of lesson.stages) for (const it of st.items) if (it.id === id) return it; return null; };
+const itemById = (id) => {
+  for (const l of [lesson, ...LESSONS]) for (const st of l.stages) for (const it of st.items) if (it.id === id) return it;
+  return null;
+};
+
+// ---------- память между уроками (пока в браузере) ----------
+function loadState() {
+  try { const st = JSON.parse(localStorage.getItem(LS.state) || '{}'); return { facts: st.facts || [], items: st.items || {}, done: st.done || [] }; }
+  catch (e) { return { facts: [], items: {}, done: [] }; }
+}
+function saveState(st) { try { localStorage.setItem(LS.state, JSON.stringify(st)); } catch (e) {} }
+// Что повторять: сначала то, что не получилось, потом шаткое, потом остальное из прошлых уроков.
+function pickDebts(max = 6) {
+  const st = loadState(); const own = new Set(lesson.stages.flatMap((x) => x.items.map((i) => i.id)));
+  const rank = { fail: 0, shaky: 1, ok: 2 };
+  let ids = Object.entries(st.items).filter(([id]) => !own.has(id) && itemById(id))
+    .sort((a, b) => (rank[a[1].result] - rank[b[1].result]) || (a[1].at < b[1].at ? -1 : 1)).map(([id]) => id);
+  if (!ids.length) { // прошлый урок не проходили в этом браузере: берём его фразы
+    const prev = LESSONS.slice(0, LESSONS.indexOf(lesson)).flatMap((l) => l.stages.filter((x) => x.role === 'tutor').flatMap((x) => x.items.map((i) => i.id)));
+    ids = prev.slice(-max);
+  }
+  return ids.slice(0, max).map((id) => ({ ...itemById(id), prev: st.items[id] ? st.items[id].result : null }));
+}
+// Подставляет в этапы слова из прошлых уроков, на которые урок ссылается.
+function prepare(l) {
+  for (const st of l.stages) {
+    if (st.refs && !st._refsDone) { st.items = st.items.concat(st.refs.map(itemById).filter(Boolean).map((i) => ({ ...i }))); st._refsDone = true; }
+  }
+}
 const logEv = (type, data) => S.log.push({ t: Date.now() - S.startedAt, stage: stage() ? stage().id : null, type, ...data });
 
 // ---------- сборка инструкции для этапа ----------
@@ -50,12 +82,12 @@ function buildSystem(st) {
     if (st.id === 'wrap') {
       const sc = lesson.stages.find((x) => x.goals);
       const goals = sc ? sc.goals.map((g) => `- ${g.text}: ${S.goalsDone.has(g.n) ? 'выполнено' : 'не выполнено'}`).join('\n') : '';
-      const lines = S.sceneLines.map((l) => `${l.who === 'me' ? 'Ученик' : 'Официант'}: ${l.text}`).join('\n');
-      parts.push(`Отчёт о сцене в кафе.\nЦели:\n${goals}\nРасшифровка (может содержать ошибки распознавания):\n${lines || '(пусто)'}`);
+      const lines = S.sceneLines.map((l) => `${l.who === 'me' ? 'Ученик' : 'Персонаж'}: ${l.text}`).join('\n');
+      parts.push(`Отчёт о сцене «${sc ? sc.title : ''}».\nЦели:\n${goals}\nРасшифровка (может содержать ошибки распознавания):\n${lines || '(пусто)'}`);
     }
   }
   parts.push(st.prompt);
-  if (st.items.length) parts.push('Материал этапа (id | греческое | чтение | перевод | заметка для тебя):\n' + st.items.map((i) => `${i.id} | ${i.gr} | ${i.translit} | ${i.ru} | ${i.note || ''}`).join('\n'));
+  if (st.items.length) parts.push('Материал этапа (id | греческое | чтение | перевод | заметка для тебя):\n' + st.items.map((i) => `${i.id} | ${i.gr} | ${i.translit} | ${i.ru} | ${i.note || ''}${i.prev ? ' | в прошлый раз: ' + i.prev : ''}`).join('\n'));
   return parts.join('\n\n');
 }
 
@@ -64,7 +96,7 @@ function setStatus(kind, text) { const el = $('status'); el.dataset.kind = kind;
 function renderBar() {
   $('dots').innerHTML = lesson.stages.map((st, i) => `<i class="${i < S.si ? 'past' : i === S.si ? 'now' : ''}"></i>`).join('');
   $('stageTitle').textContent = stage().title;
-  $('who').textContent = stage().role === 'tutor' ? 'Дафни' : 'Никос, официант';
+  $('who').textContent = stage().role === 'tutor' ? 'Дафни' : (stage().who || 'Персонаж');
   $('who').dataset.role = stage().role;
 }
 function showGoal() {
@@ -157,12 +189,17 @@ function advance() {
   if (S.talking) talkStop();
   if (S.session) S.session.close();
   S.player.stop();
-  if (S.si + 1 < lesson.stages.length) runStage(S.si + 1); else finish();
+  advanceFrom(S.si);
 }
+function advanceFrom(i) { if (i + 1 < lesson.stages.length) runStage(i + 1); else finish(); }
 async function runStage(i) {
   S.si = i; S.done = false; S.nudged = false; S.advancing = false; S.said = ''; S.heard = ''; S.newTurn = true;
   S.subs = stage().role === 'tutor';
   if (stage().goals) { S.goalsDone = new Set(); S.sceneLines = []; }
+  if (stage().dynamic === 'debts') {
+    stage().items = pickDebts();
+    if (!stage().items.length) { S.summaries.push({ id: stage().id, title: stage().title, text: 'повторять нечего' }); S.advancing = true; advanceFrom(i); return; }
+  }
   renderBar(); showGoal(); renderSubs(); setStatus('connecting', 'подключается');
   logEv('stage_start', {});
   const st = stage();
@@ -226,6 +263,16 @@ function wire() {
   $('btnDemo').onclick = () => begin(true);
   $('btnLog').onclick = downloadLog;
   $('btnRestart').onclick = () => location.reload();
+  $('btnReset').onclick = () => { if (confirm('Стереть прогресс по урокам в этом браузере?')) { localStorage.removeItem(LS.state); renderPicker(); } };
+}
+function renderPicker() {
+  const st = loadState();
+  const next = LESSONS.find((l) => !st.done.includes(l.id)) || LESSONS[LESSONS.length - 1];
+  if (!S.pick) S.pick = next.id;
+  $('lessons').innerHTML = LESSONS.map((l) => `<button class="pick${l.id === S.pick ? ' on' : ''}" data-id="${l.id}"><b>${esc(l.title)}</b><span>${st.done.includes(l.id) ? 'пройден' : l.id === next.id ? 'следующий' : ''}</span></button>`).join('');
+  for (const b of $('lessons').querySelectorAll('.pick')) b.onclick = () => { S.pick = b.dataset.id; renderPicker(); };
+  const cur = LESSONS.find((l) => l.id === S.pick);
+  $('blurb').textContent = cur.blurb || 'Около 25 минут.';
 }
 function loadCfg() {
   try { Object.assign(S.cfg, JSON.parse(localStorage.getItem(LS.cfg) || '{}')); } catch (e) {}
@@ -243,7 +290,9 @@ async function begin(demo) {
     try { await S.mic.init(); } catch (e) { msg.textContent = 'Нет доступа к микрофону. Разреши его для этой страницы и нажми ещё раз.'; return; }
     S.player.ensure();
   }
-  S.startedAt = Date.now(); S.log = []; S.marks = {}; S.facts = []; S.summaries = [];
+  lesson = LESSONS.find((l) => l.id === S.pick) || LESSONS[0];
+  prepare(lesson);
+  S.startedAt = Date.now(); S.log = []; S.marks = {}; S.facts = loadState().facts.slice(-12); S.summaries = [];
   $('start').hidden = true; $('lesson').hidden = false; $('controls').hidden = false;
   runStage(0);
 }
@@ -259,8 +308,15 @@ function finish() {
   }).join('');
   const sc = lesson.stages.find((x) => x.goals);
   const goals = sc ? sc.goals.map((g) => `<li class="${S.goalsDone.has(g.n) ? 'ok' : ''}"><span class="tick"></span>${esc(g.text)}</li>`).join('') : '';
-  $('endBody').innerHTML = `<h3>Сцена в кафе</h3><ul class="goals">${goals}</ul><h3>Слова и фразы</h3><table class="res">${rows}</table>` +
+  $('endBody').innerHTML = `<h3>${esc(sc ? sc.title : 'Сцена')}</h3><ul class="goals">${goals}</ul><h3>Слова и фразы</h3><table class="res">${rows}</table>` +
     (S.summaries.length ? '<h3>Заметки репетитора</h3>' + S.summaries.map((s) => `<p class="muted"><b>${esc(s.title)}.</b> ${esc(s.text)}</p>`).join('') : '');
+  if (!S.demo) {
+    const st = loadState(); const at = new Date().toISOString();
+    for (const [id, m] of Object.entries(S.marks)) st.items[id] = { result: m.result, at, lesson: lesson.id };
+    st.facts = [...new Set(S.facts)].slice(-12);
+    if (!st.done.includes(lesson.id)) st.done.push(lesson.id);
+    saveState(st);
+  }
   try {
     const all = JSON.parse(localStorage.getItem(LS.log) || '[]');
     all.push(record()); localStorage.setItem(LS.log, JSON.stringify(all.slice(-20)));
@@ -291,7 +347,7 @@ class DemoLive {
   step() {
     const st = this.st;
     if (st.goals) {
-      const lines = ['Καλημέρα!', 'Τι θα θέλατε;', 'Έναν καφέ. Αμέσως! Ορίστε, ο καφές σας.', 'Παρακαλώ! Γεια σας!'];
+      const lines = ['(демо) персонаж здоровается', '(демо) персонаж спрашивает', '(демо) персонаж отвечает', '(демо) персонаж прощается'];
       const calls = this.g > 0 && this.g <= st.goals.length ? [['goal_done', { n: this.g }]] : [];
       if (this.g >= st.goals.length) calls.push(['stage_done', { summary: 'демо: сцена пройдена' }]);
       this.say(lines[Math.min(this.g, lines.length - 1)], calls); this.g++; return;
@@ -308,6 +364,6 @@ class DemoLive {
   close() { this.ready = false; }
 }
 
-wire(); loadCfg();
+wire(); loadCfg(); renderPicker();
 // Для автоматической проверки: состояние и ручки снаружи.
-window.__tutor = { S, lesson, buildSystem, talkStart, talkStop };
+window.__tutor = { S, get lesson() { return lesson; }, LESSONS, buildSystem, talkStart, talkStop, loadState, pickDebts };
