@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Урок с репетитором — Ελληνικά</title>
+<style>
+:root{color-scheme:light;--blue:#0a4ea3;--blue2:#1573d4;--bg:#f6f8fb;--card:#fff;--ink:#12233b;--muted:#5b6b80;--line:#e3e9f1;--good:#1f9d55;--warn:#c67c00;--bad:#d1495b;--soft:#eef4fb;--shadow:0 1px 3px rgba(16,40,80,.08),0 6px 18px rgba(16,40,80,.06)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;font-size:17px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 190px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:18px;color:var(--blue)}
+.brand .g{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+a.back{color:var(--muted);font-size:14px;text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+h2{font-size:21px;margin:0 0 10px}
+h3{font-size:14px;margin:16px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+p{margin:8px 0}.muted{color:var(--muted);font-size:15px}
+.btn{border:0;border-radius:12px;padding:13px 18px;font-size:16px;font-weight:700;cursor:pointer;min-height:48px;font-family:inherit}
+.primary{background:var(--blue);color:#fff}.ghost{background:var(--soft);color:var(--blue)}
+.small{font-size:14px;min-height:0;padding:9px 13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+input{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--muted);font-size:15px}
+#startMsg{color:var(--bad);font-size:15px;min-height:22px;margin-top:8px}
+
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dots{display:flex;gap:5px;flex:1}
+.dots i{height:6px;flex:1;border-radius:3px;background:var(--line)}
+.dots i.past{background:var(--good)}.dots i.now{background:var(--blue)}
+#stageTitle{font-size:14px;color:var(--muted);white-space:nowrap}
+#clock{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted)}
+
+#center{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.kicker{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.goal{font-size:22px;font-weight:700;max-width:26ch}
+.gr{font-size:46px;font-weight:800;color:var(--blue);line-height:1.2;overflow-wrap:anywhere}
+.tr{font-size:20px;color:var(--warn);font-weight:600}
+.ru{font-size:24px;font-weight:700}
+.ask{font-size:24px;font-weight:700;max-width:24ch}
+.mark{display:inline-block;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px}
+.mark.ok{background:#eaf6ef;color:var(--good)}.mark.shaky{background:#fdf3e0;color:var(--warn)}.mark.fail{background:#fdeef0;color:var(--bad)}.mark.none{background:var(--soft);color:var(--muted)}
+ul.goals{list-style:none;padding:0;margin:8px 0 0;text-align:left;font-size:19px}
+ul.goals li{display:flex;align-items:center;gap:10px;padding:6px 0;color:var(--ink)}
+.tick{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:0 0 auto}
+li.ok .tick{background:var(--good);border-color:var(--good);box-shadow:inset 0 0 0 4px #fff}
+li.ok{color:var(--muted)}
+.hint{margin-top:10px;background:var(--soft);border-radius:12px;padding:10px 14px;font-size:20px}
+.hint span{color:var(--muted);font-size:15px}.hint b{color:var(--blue)}
+
+.strip{display:flex;gap:12px;align-items:flex-start}
+#who{font-weight:700;white-space:nowrap}
+#who[data-role=character]{color:var(--warn)}
+#status{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+#status[data-kind=speaking]{background:#eaf6ef;color:var(--good)}
+#status[data-kind=listening]{background:#fdeef0;color:var(--bad)}
+#status[data-kind=error]{background:#fdeef0;color:var(--bad)}
+#subs{margin-top:8px;font-size:17px}
+#heard{margin-top:6px;font-size:14px;color:var(--muted);min-height:20px}
+
+#controls{position:fixed;left:0;right:0;bottom:0;background:rgba(246,248,251,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+#controls .in{max-width:720px;margin:0 auto}
+.main{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:8px;align-items:stretch}
+#btnTalk{background:var(--blue);color:#fff;font-size:18px;min-height:64px;touch-action:none;user-select:none;-webkit-user-select:none}
+#btnTalk.down{background:var(--bad);transform:scale(.98)}
+.sub{display:flex;gap:8px;justify-content:space-between;margin-top:8px}
+.sub .btn{flex:1}
+#btnSubs.on{background:var(--blue);color:#fff}
+table.res{width:100%;border-collapse:collapse;font-size:16px}
+table.res td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.res td.g{font-weight:700;color:var(--blue)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="g">Δ</div><span>Урок с репетитором</span></div>
+    <a class="back" href="../">← тренажёр</a>
+  </header>
+
+  <section id="start" class="card">
+    <h2>Урок 1. Первые буквы и первые слова</h2>
+    <p class="muted">Около 25 минут. Говоришь голосом: держишь кнопку «Говорю» или пробел, отпускаешь, когда закончил. В конце закажешь кофе по-гречески.</p>
+    <label for="inKey">Ключ Gemini API</label>
+    <input id="inKey" type="password" autocomplete="off" placeholder="Вставь ключ из Google AI Studio">
+    <p class="muted">Ключ хранится только в этом браузере и уходит только в Google.</p>
+    <details>
+      <summary>Модель и голоса</summary>
+      <label for="inModel">Модель</label><input id="inModel">
+      <label for="inVoiceT">Голос репетитора</label><input id="inVoiceT">
+      <label for="inVoiceC">Голос персонажа в сцене</label><input id="inVoiceC">
+    </details>
+    <div id="startMsg"></div>
+    <div class="row">
+      <button class="btn primary" id="btnStart">Начать урок</button>
+      <button class="btn ghost" id="btnDemo">Демо без голоса</button>
+    </div>
+  </section>
+
+  <section id="lesson" hidden>
+    <div class="bar"><div class="dots" id="dots"></div><span id="stageTitle"></span><span id="clock"></span></div>
+    <div class="card" id="center"></div>
+    <div class="card">
+      <div class="strip"><span id="who"></span><span id="status" data-kind="idle"></span></div>
+      <div id="subs" hidden></div>
+      <div id="heard"></div>
+    </div>
+  </section>
+
+  <section id="end" class="card" hidden>
+    <h2>Урок окончен</h2>
+    <div id="endBody"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn primary" id="btnLog">Скачать журнал урока</button>
+      <button class="btn ghost" id="btnRestart">Пройти ещё раз</button>
+    </div>
+  </section>
+</div>
+
+<div id="controls" hidden>
+  <div class="in">
+    <div class="main">
+      <button class="btn ghost" id="btnHint">Подскажи</button>
+      <button class="btn" id="btnTalk">Говорю</button>
+      <button class="btn ghost" id="btnAgain">Ещё раз</button>
+    </div>
+    <div class="sub">
+      <button class="btn ghost small" id="btnSelf">Послушать себя</button>
+      <button class="btn ghost small" id="btnSubs">Субтитры</button>
+      <button class="btn ghost small" id="btnNext">Дальше →</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./engine.js"></script>
+</body>
+</html>
